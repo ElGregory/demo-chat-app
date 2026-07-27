@@ -1,4 +1,4 @@
-import { BotIcon, MicIcon, Send, Square } from "lucide-react";
+import { BotIcon, MicIcon, Send, Square, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Streamdown } from "streamdown";
 import { parseChatSummary } from "#/lib/ai/chat-summary";
@@ -46,9 +46,11 @@ const describeSpeechError = (error: string) => {
 function Messages({
 	messages,
 	isLoading,
+	onStartChat,
 }: {
 	messages: TravelChatMessages;
 	isLoading: boolean;
+	onStartChat: () => void;
 }) {
 	const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -58,19 +60,35 @@ function Messages({
 
 	if (!messages.length && !isLoading) {
 		return (
-			<div className="flex flex-1 flex-col items-center justify-center gap-3 text-[var(--sea-ink-soft)]">
-				<BotIcon size={36} className="opacity-40" />
-				<p className="text-sm">
-					Ask me about destinations, travel tips, or tell me where you want to
-					go!
-				</p>
+			<div className="flex flex-1 flex-col items-center justify-center gap-4 text-[var(--sea-ink-soft)]">
+				<BotIcon size={48} className="text-[var(--lagoon-deep)] opacity-80" />
+				<p className="text-sm">Ready to plan your next adventure?</p>
+				<button
+					type="button"
+					onClick={onStartChat}
+					className="rounded-full bg-[var(--lagoon-deep)] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--lagoon)]"
+				>
+					Start Chat
+				</button>
 			</div>
 		);
 	}
 
+	const visibleMessages = messages.filter((msg, index) => {
+		if (index === 0 && msg.role === "user") {
+			const hasTriggerText = msg.parts.some(
+				(p) =>
+					p.type === "text" &&
+					p.content === "What kind of thing can you help me with today?",
+			);
+			if (hasTriggerText) return false;
+		}
+		return true;
+	});
+
 	return (
 		<div className="flex flex-1 flex-col gap-1 overflow-y-auto py-4">
-			{messages.map(({ id, role, parts }) => (
+			{visibleMessages.map(({ id, role, parts }) => (
 				<div
 					key={id}
 					className={`flex gap-3 px-4 py-2 ${role === "assistant" ? "bg-[var(--chip-bg)]" : ""}`}
@@ -200,6 +218,64 @@ export default function TravelChat() {
 	const [speechError, setSpeechError] = useState<string | null>(null);
 	const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
+	const [isTtsEnabled, setIsTtsEnabled] = useState(true);
+	const lastSpokenMessageId = useRef<string | null>(null);
+
+	const inputRef = useRef(input);
+	useEffect(() => {
+		inputRef.current = input;
+	}, [input]);
+
+	const submitRef = useRef<() => void>();
+	const startListeningRef = useRef<() => void>();
+
+	// TTS Effect
+	useEffect(() => {
+		if (
+			typeof window === "undefined" ||
+			!window.speechSynthesis ||
+			!isTtsEnabled
+		) {
+			return;
+		}
+
+		if (!isLoading && messages.length > 0) {
+			const lastMessage = messages[messages.length - 1];
+			if (
+				lastMessage.role === "assistant" &&
+				lastMessage.id !== lastSpokenMessageId.current
+			) {
+				lastSpokenMessageId.current = lastMessage.id;
+
+				const textToSpeak = lastMessage.parts
+					.filter((p) => p.type === "text")
+					.map((p) => p.content)
+					.join(" ");
+
+				const summary = parseChatSummary(textToSpeak);
+				const cleanText = summary.conversationalText;
+
+				if (cleanText) {
+					// Turn off mic while reading
+					if (recognitionRef.current) {
+						recognitionRef.current.stop();
+					}
+
+					// Cancel any ongoing speech before starting a new one
+					window.speechSynthesis.cancel();
+					const utterance = new SpeechSynthesisUtterance(cleanText);
+					utterance.onend = () => {
+						// Auto turn on the mic after speaking completes
+						if (startListeningRef.current) {
+							startListeningRef.current();
+						}
+					};
+					window.speechSynthesis.speak(utterance);
+				}
+			}
+		}
+	}, [isLoading, messages, isTtsEnabled]);
+
 	useEffect(() => {
 		if (typeof window === "undefined") {
 			return;
@@ -224,9 +300,11 @@ export default function TravelChat() {
 				.trim();
 
 			if (transcript) {
-				setInput((current) =>
-					current ? `${current} ${transcript}` : transcript,
-				);
+				setInput((current) => {
+					const newValue = current ? `${current} ${transcript}` : transcript;
+					inputRef.current = newValue; // Update ref immediately for onend to read
+					return newValue;
+				});
 			}
 		};
 		recognition.onerror = (event) => {
@@ -236,6 +314,10 @@ export default function TravelChat() {
 		};
 		recognition.onend = () => {
 			setIsListening(false);
+			// Auto send answers after long pauses (continuous=false stops automatically on pause)
+			if (inputRef.current.trim() && submitRef.current) {
+				submitRef.current();
+			}
 		};
 		recognition.onstart = () => {
 			setIsListening(true);
@@ -254,22 +336,41 @@ export default function TravelChat() {
 	}, []);
 
 	const submit = () => {
-		const text = input.trim();
+		const text = inputRef.current.trim();
 		if (!text) return;
+
+		if (recognitionRef.current && isListening) {
+			recognitionRef.current.stop();
+		}
+
 		sendMessage(text);
 		setInput("");
+		inputRef.current = ""; // Optimistically clear to prevent double submission from onend
 		setSpeechError(null);
 	};
 
-	const toggleListening = async () => {
+	useEffect(() => {
+		submitRef.current = submit;
+	});
+
+	const describeSpeechError = (error: string) => {
+		switch (error) {
+			case "audio-capture":
+				return "Microphone access was blocked or no microphone was found. Please allow microphone access and try again.";
+			case "not-allowed":
+				return "Microphone permission was denied. Please allow access in your browser and try again.";
+			case "no-speech":
+				return "No speech was detected. Try speaking a little more clearly.";
+			case "network":
+				return "Speech recognition hit a network issue. Please try again.";
+			default:
+				return `Speech recognition error: ${error}`;
+		}
+	};
+
+	const startListening = async () => {
 		if (!recognitionRef.current) {
 			setSpeechError("Speech recognition is not available in this browser.");
-			return;
-		}
-
-		if (isListening) {
-			recognitionRef.current.stop();
-			setIsListening(false);
 			return;
 		}
 
@@ -283,9 +384,7 @@ export default function TravelChat() {
 				const stream = await navigator.mediaDevices.getUserMedia({
 					audio: true,
 				});
-				stream.getTracks().forEach((track) => {
-					track.stop();
-				});
+				stream.getTracks().forEach((track) => track.stop());
 			}
 			recognitionRef.current.start();
 		} catch {
@@ -295,16 +394,62 @@ export default function TravelChat() {
 		}
 	};
 
+	useEffect(() => {
+		startListeningRef.current = startListening;
+	});
+
+	const toggleListening = async () => {
+		if (!recognitionRef.current) {
+			setSpeechError("Speech recognition is not available in this browser.");
+			return;
+		}
+
+		if (isListening) {
+			recognitionRef.current.stop();
+			setIsListening(false);
+			return;
+		}
+
+		await startListening();
+	};
+
 	return (
 		<div className="island-shell flex h-[600px] flex-col overflow-hidden rounded-2xl">
-			<div className="flex items-center gap-2 border-b border-[var(--line)] px-5 py-4">
-				<BotIcon size={20} className="text-[var(--lagoon-deep)]" />
-				<h2 className="text-base font-semibold text-[var(--sea-ink)]">
-					Travel Assistant
-				</h2>
+			<div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-4">
+				<div className="flex items-center gap-2">
+					<BotIcon size={20} className="text-[var(--lagoon-deep)]" />
+					<h2 className="text-base font-semibold text-[var(--sea-ink)]">
+						Travel Assistant
+					</h2>
+				</div>
+				<button
+					type="button"
+					onClick={() => {
+						setIsTtsEnabled(!isTtsEnabled);
+						if (
+							isTtsEnabled &&
+							typeof window !== "undefined" &&
+							window.speechSynthesis
+						) {
+							window.speechSynthesis.cancel();
+						}
+					}}
+					className="rounded-lg p-1.5 text-[var(--sea-ink-soft)] transition hover:bg-[var(--chip-bg)] hover:text-[var(--lagoon-deep)]"
+					title={
+						isTtsEnabled ? "Disable Voice Feedback" : "Enable Voice Feedback"
+					}
+				>
+					{isTtsEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+				</button>
 			</div>
 
-			<Messages messages={messages} isLoading={isLoading} />
+			<Messages
+				messages={messages}
+				isLoading={isLoading}
+				onStartChat={() =>
+					sendMessage("What kind of thing can you help me with today?")
+				}
+			/>
 
 			<div className="border-t border-[var(--line)] px-4 py-3">
 				<form
