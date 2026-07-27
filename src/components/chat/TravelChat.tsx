@@ -9,7 +9,11 @@ type SpeechRecognitionLike = {
 	continuous: boolean;
 	interimResults: boolean;
 	lang: string;
-	onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+	onresult:
+		| ((event: {
+				results: ArrayLike<ArrayLike<{ transcript: string }>>;
+		  }) => void)
+		| null;
 	onerror: ((event: { error: string }) => void) | null;
 	onend: (() => void) | null;
 	onstart: (() => void) | null;
@@ -24,6 +28,21 @@ declare global {
 	}
 }
 
+const describeSpeechError = (error: string) => {
+	switch (error) {
+		case "audio-capture":
+			return "Microphone access was blocked or no microphone was found. Please allow microphone access and try again.";
+		case "not-allowed":
+			return "Microphone permission was denied. Please allow access in your browser and try again.";
+		case "no-speech":
+			return "No speech was detected. Try speaking a little more clearly.";
+		case "network":
+			return "Speech recognition hit a network issue. Please try again.";
+		default:
+			return `Speech recognition error: ${error}`;
+	}
+};
+
 function Messages({
 	messages,
 	isLoading,
@@ -35,7 +54,7 @@ function Messages({
 
 	useEffect(() => {
 		bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-	}, [messages]);
+	}, []);
 
 	if (!messages.length && !isLoading) {
 		return (
@@ -70,6 +89,7 @@ function Messages({
 							if (part.type === "tool-call") {
 								return (
 									<div
+										// biome-ignore lint/suspicious/noArrayIndexKey: Parts list is static and predictable
 										key={i}
 										className="mb-2 flex items-center gap-2 rounded-lg bg-white/50 px-3 py-1.5 text-[10px] font-medium text-[var(--lagoon-deep)] shadow-sm"
 									>
@@ -86,7 +106,11 @@ function Messages({
 							const summary = parseChatSummary(part.content);
 
 							return (
-								<div key={i} className="space-y-2">
+								<div
+									// biome-ignore lint/suspicious/noArrayIndexKey: Parts list is static and predictable
+									key={i}
+									className="space-y-2"
+								>
 									<Streamdown>{part.content}</Streamdown>
 									{summary.hasStructuredInfo && (
 										<div className="space-y-2 rounded-xl border border-[var(--line)] bg-white/70 p-3 text-xs">
@@ -181,7 +205,8 @@ export default function TravelChat() {
 			return;
 		}
 
-		const recognitionCtor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+		const recognitionCtor =
+			window.SpeechRecognition ?? window.webkitSpeechRecognition;
 
 		if (!recognitionCtor) {
 			setSpeechSupported(false);
@@ -199,7 +224,9 @@ export default function TravelChat() {
 				.trim();
 
 			if (transcript) {
-				setInput((current) => (current ? `${current} ${transcript}` : transcript));
+				setInput((current) =>
+					current ? `${current} ${transcript}` : transcript,
+				);
 			}
 		};
 		recognition.onerror = (event) => {
@@ -234,21 +261,6 @@ export default function TravelChat() {
 		setSpeechError(null);
 	};
 
-	const describeSpeechError = (error: string) => {
-		switch (error) {
-			case "audio-capture":
-				return "Microphone access was blocked or no microphone was found. Please allow microphone access and try again.";
-			case "not-allowed":
-				return "Microphone permission was denied. Please allow access in your browser and try again.";
-			case "no-speech":
-				return "No speech was detected. Try speaking a little more clearly.";
-			case "network":
-				return "Speech recognition hit a network issue. Please try again.";
-			default:
-				return `Speech recognition error: ${error}`;
-		}
-	};
-
 	const toggleListening = async () => {
 		if (!recognitionRef.current) {
 			setSpeechError("Speech recognition is not available in this browser.");
@@ -264,9 +276,16 @@ export default function TravelChat() {
 		setSpeechError(null);
 
 		try {
-			if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
-				const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				stream.getTracks().forEach((track) => track.stop());
+			if (
+				typeof navigator !== "undefined" &&
+				navigator.mediaDevices?.getUserMedia
+			) {
+				const stream = await navigator.mediaDevices.getUserMedia({
+					audio: true,
+				});
+				stream.getTracks().forEach((track) => {
+					track.stop();
+				});
 			}
 			recognitionRef.current.start();
 		} catch {
@@ -320,7 +339,9 @@ export default function TravelChat() {
 							onClick={toggleListening}
 							disabled={!speechSupported}
 							className="absolute right-10 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[var(--lagoon-deep)] transition hover:bg-[var(--chip-bg)] disabled:opacity-30"
-							aria-label={isListening ? "Stop voice input" : "Start voice input"}
+							aria-label={
+								isListening ? "Stop voice input" : "Start voice input"
+							}
 						>
 							{isListening ? <Square size={16} /> : <MicIcon size={16} />}
 						</button>

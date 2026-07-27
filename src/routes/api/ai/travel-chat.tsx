@@ -1,12 +1,12 @@
-import { chat, maxIterations, toServerSentEventsResponse } from "@tanstack/ai"
-import { geminiText } from "@tanstack/ai-gemini"
-import { anthropicText } from "@tanstack/ai-anthropic"
-import { createFileRoute } from "@tanstack/react-router"
-import { desc } from "drizzle-orm"
-import { db } from "#/db"
-import { conversations, travelProfile } from "#/db/schema"
-import { extractProfile } from "#/lib/tools/profile-tools"
-import { getDestinationInfo } from "#/lib/tools/travel-tools"
+import { chat, maxIterations, toServerSentEventsResponse } from "@tanstack/ai";
+import { anthropicText } from "@tanstack/ai-anthropic";
+import { geminiText } from "@tanstack/ai-gemini";
+import { createFileRoute } from "@tanstack/react-router";
+import { desc } from "drizzle-orm";
+import { db } from "#/db";
+import { conversations, travelProfile } from "#/db/schema";
+import { extractProfile } from "#/lib/tools/profile-tools";
+import { getDestinationInfo } from "#/lib/tools/travel-tools";
 
 const SYSTEM_PROMPT = `You are a friendly travel assistant helping users discover destinations and build their travel profile.
 
@@ -47,23 +47,26 @@ Follow this with 1-2 friendly sentences of conversational follow-up and ALWAYS a
 - Be conversational and friendly.
 - If you detect a contradiction (e.g., "I love cold weather" vs earlier saying "I prefer tropical"), ask about it politely.
 - Always use the tools when appropriate - don't make up destination info.
-- If you don't have enough info for a tool, ask the user for it first.`
+- If you don't have enough info for a tool, ask the user for it first.`;
 
 async function saveConversation(message: { role: string; content: string }) {
 	await db.insert(conversations).values({
 		role: message.role,
 		content: message.content,
-	})
+	});
 }
 
 async function handler({ request }: { request: Request }) {
-	const anthropicKey = process.env.ANTHROPIC_API_KEY
-	const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY
+	const anthropicKey = process.env.ANTHROPIC_API_KEY;
+	const geminiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
 
 	if (!anthropicKey && !geminiKey) {
-		return new Response("Missing ANTHROPIC_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY", {
-			status: 500,
-		})
+		return new Response(
+			"Missing ANTHROPIC_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY",
+			{
+				status: 500,
+			},
+		);
 	}
 
 	// Workaround for @tanstack/ai-gemini requiring GOOGLE_API_KEY implicitly sometimes
@@ -71,19 +74,19 @@ async function handler({ request }: { request: Request }) {
 		process.env.GOOGLE_API_KEY = geminiKey;
 	}
 
-	let messages: Array<{ role: string; content: string }>
+	let messages: Array<{ role: string; content: string }>;
 	try {
-		const body = await request.json()
-		messages = body.messages ?? []
+		const body = await request.json();
+		messages = body.messages ?? [];
 	} catch (err) {
-		console.error("Failed to parse request body:", err)
-		return new Response("Invalid JSON body", { status: 400 })
+		console.error("Failed to parse request body:", err);
+		return new Response("Invalid JSON body", { status: 400 });
 	}
 
 	// Save user messages to DB
 	for (const msg of messages) {
 		if (msg.role === "user") {
-			await saveConversation(msg)
+			await saveConversation(msg);
 		}
 	}
 
@@ -92,14 +95,14 @@ async function handler({ request }: { request: Request }) {
 		.select()
 		.from(travelProfile)
 		.orderBy(desc(travelProfile.updatedAt))
-		.limit(1)
+		.limit(1);
 
-	const currentProfile = profileResult[0]?.preferences ?? {}
-	const profileContext = `Current User Profile: ${JSON.stringify(currentProfile, null, 2)}`
+	const currentProfile = profileResult[0]?.preferences ?? {};
+	const profileContext = `Current User Profile: ${JSON.stringify(currentProfile, null, 2)}`;
 
 	const adapter = anthropicKey
 		? anthropicText("claude-3-5-sonnet-latest", { apiKey: anthropicKey })
-		: geminiText("gemini-3.1-flash-lite", { apiKey: geminiKey! })
+		: geminiText("gemini-3.1-flash-lite", { apiKey: geminiKey! });
 
 	const stream = chat({
 		adapter,
@@ -107,16 +110,16 @@ async function handler({ request }: { request: Request }) {
 		messages: messages as any,
 		tools: [getDestinationInfo, extractProfile],
 		agentLoopStrategy: maxIterations(10),
-	})
+	});
 
-	const response = toServerSentEventsResponse(stream)
+	const response = toServerSentEventsResponse(stream);
 	return new Response(response.body, {
 		headers: {
 			"Content-Type": "text/event-stream",
 			"Cache-Control": "no-cache",
 			Connection: "keep-alive",
 		},
-	})
+	});
 }
 
 export const Route = createFileRoute("/api/ai/travel-chat")({
@@ -125,4 +128,4 @@ export const Route = createFileRoute("/api/ai/travel-chat")({
 			POST: handler,
 		},
 	},
-})
+});

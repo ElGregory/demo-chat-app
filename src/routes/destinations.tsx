@@ -34,11 +34,19 @@ function DestinationCard({
 
 			<div className="grid grid-cols-1 gap-2 text-sm border-t border-b border-[var(--line)] py-3">
 				<div className="flex flex-col gap-1">
-					<span className="text-[10px] font-bold uppercase text-[var(--sea-ink-soft)] tracking-wider">Average Daily Budget</span>
+					<span className="text-[10px] font-bold uppercase text-[var(--sea-ink-soft)] tracking-wider">
+						Average Daily Budget
+					</span>
 					<div className="flex justify-between text-xs bg-[var(--chip-bg)] p-2 rounded-lg border border-[var(--chip-line)]">
-						<span>🎒 Budget: <strong>${info.averageDailyBudgetUSD.budget}</strong></span>
-						<span>🏨 Mid: <strong>${info.averageDailyBudgetUSD.midRange}</strong></span>
-						<span>💎 Luxury: <strong>${info.averageDailyBudgetUSD.luxury}</strong></span>
+						<span>
+							🎒 Budget: <strong>${info.averageDailyBudgetUSD.budget}</strong>
+						</span>
+						<span>
+							🏨 Mid: <strong>${info.averageDailyBudgetUSD.midRange}</strong>
+						</span>
+						<span>
+							💎 Luxury: <strong>${info.averageDailyBudgetUSD.luxury}</strong>
+						</span>
 					</div>
 				</div>
 			</div>

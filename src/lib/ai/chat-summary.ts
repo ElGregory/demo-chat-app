@@ -1,20 +1,20 @@
 export type ChatSummary = {
-	toolFeedback?: string
-	profileUpdate: string[]
-	conflicts: string[]
-	destination: string[]
-	hasStructuredInfo: boolean
-}
+	toolFeedback?: string;
+	profileUpdate: string[];
+	conflicts: string[];
+	destination: string[];
+	hasStructuredInfo: boolean;
+};
 
 export function parseChatSummary(text: string): ChatSummary {
-	const normalized = text.trim()
+	const normalized = text.trim();
 	if (!normalized) {
 		return {
 			profileUpdate: [],
 			conflicts: [],
 			destination: [],
 			hasStructuredInfo: false,
-		}
+		};
 	}
 
 	const sections: Record<string, string[]> = {
@@ -22,49 +22,51 @@ export function parseChatSummary(text: string): ChatSummary {
 		profileUpdate: [],
 		conflicts: [],
 		destination: [],
-	}
+	};
 
-	const lines = normalized.split(/\r?\n/)
-	let currentSection: keyof typeof sections | null = null
+	const lines = normalized.split(/\r?\n/);
+	let currentSection: keyof typeof sections | null = null;
 
 	for (const rawLine of lines) {
-		const line = rawLine.trim()
-		if (!line) continue
+		const line = rawLine.trim();
+		if (!line) continue;
 
 		if (/^Tool feedback:/i.test(line)) {
-			currentSection = "toolFeedback"
-			sections.toolFeedback.push(line.replace(/^Tool feedback:/i, "").trim())
-			continue
+			currentSection = "toolFeedback";
+			sections.toolFeedback.push(line.replace(/^Tool feedback:/i, "").trim());
+			continue;
 		}
 
 		if (/^Profile update:/i.test(line)) {
-			currentSection = "profileUpdate"
-			continue
+			currentSection = "profileUpdate";
+			continue;
 		}
 
 		if (/^Conflicts:/i.test(line)) {
-			currentSection = "conflicts"
-			continue
+			currentSection = "conflicts";
+			continue;
 		}
 
 		if (/^Destination:/i.test(line)) {
-			currentSection = "destination"
-			continue
+			currentSection = "destination";
+			continue;
 		}
 
 		if (/^[-•]/.test(line)) {
 			if (currentSection) {
-				sections[currentSection].push(line.replace(/^[-•]\s*/, ""))
+				sections[currentSection].push(line.replace(/^[-•]\s*/, ""));
 			}
-			continue
+			continue;
 		}
 
 		if (currentSection && currentSection === "toolFeedback") {
-			sections.toolFeedback.push(line)
+			sections.toolFeedback.push(line);
 		}
 	}
 
-	const hasStructuredInfo = Object.values(sections).some((values) => values.length > 0)
+	const hasStructuredInfo = Object.values(sections).some(
+		(values) => values.length > 0,
+	);
 
 	return {
 		toolFeedback: sections.toolFeedback.join(" ").trim() || undefined,
@@ -72,5 +74,5 @@ export function parseChatSummary(text: string): ChatSummary {
 		conflicts: sections.conflicts,
 		destination: sections.destination,
 		hasStructuredInfo,
-	}
+	};
 }

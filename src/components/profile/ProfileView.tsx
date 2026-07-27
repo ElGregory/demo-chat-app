@@ -3,7 +3,7 @@ import {
 	useQueryClient,
 	useSuspenseQuery,
 } from "@tanstack/react-query";
-import { Check, Edit2, X, AlertCircle } from "lucide-react";
+import { AlertCircle, Check, Edit2, X } from "lucide-react";
 import { useState } from "react";
 import { useTRPC } from "#/integrations/trpc/react";
 
@@ -79,6 +79,7 @@ function EditableField({
 						}}
 					/>
 					<button
+						type="button"
 						onClick={() => {
 							const newItems = input
 								.split(",")
@@ -92,6 +93,7 @@ function EditableField({
 						<Check size={16} />
 					</button>
 					<button
+						type="button"
 						onClick={() => setEditing(false)}
 						className="rounded-lg p-2 text-[var(--sea-ink-soft)] transition hover:bg-[var(--chip-bg)]"
 					>
@@ -112,6 +114,7 @@ function EditableField({
 					{label}
 				</p>
 				<button
+					type="button"
 					onClick={() => {
 						setInput(items.join(", "));
 						setEditing(true);
@@ -154,6 +157,7 @@ function BudgetField({
 			<div className="flex flex-wrap gap-2">
 				{options.map((opt) => (
 					<button
+						type="button"
 						key={opt}
 						onClick={() => onSave([opt])}
 						className={`rounded-full border px-4 py-1.5 text-sm transition ${
@@ -173,10 +177,15 @@ function BudgetField({
 function ConflictsSection() {
 	const trpc = useTRPC();
 	const queryClient = useQueryClient();
-	const { data: conflicts } = useSuspenseQuery(trpc.conflicts.list.queryOptions());
+	const { data: conflicts } = useSuspenseQuery(
+		trpc.conflicts.list.queryOptions(),
+	);
 	const resolveMutation = useMutation(trpc.conflicts.resolve.mutationOptions());
 
-	const handleResolve = async (id: number, action: "keep_existing" | "accept_new" | "merge_both") => {
+	const handleResolve = async (
+		id: number,
+		action: "keep_existing" | "accept_new" | "merge_both",
+	) => {
 		await resolveMutation.mutateAsync({ id, action });
 		queryClient.invalidateQueries({ queryKey: trpc.conflicts.list.queryKey() });
 		queryClient.invalidateQueries({ queryKey: trpc.profile.get.queryKey() });
@@ -190,49 +199,67 @@ function ConflictsSection() {
 		<div className="space-y-3 mt-8">
 			<div className="flex items-center gap-2 text-rose-600">
 				<AlertCircle size={18} />
-				<h3 className="font-semibold text-sm uppercase tracking-wider">Pending Conflicts</h3>
+				<h3 className="font-semibold text-sm uppercase tracking-wider">
+					Pending Conflicts
+				</h3>
 			</div>
 			<div className="space-y-3">
 				{conflicts.map((conflict) => (
-					<div key={conflict.id} className="rounded-xl border border-rose-200 bg-rose-50/50 p-4">
+					<div
+						key={conflict.id}
+						className="rounded-xl border border-rose-200 bg-rose-50/50 p-4"
+					>
 						<p className="mb-2 text-sm text-rose-900 font-medium">
-							I noticed a contradiction about your <span className="font-bold underline">{conflict.field}</span>:
+							I noticed a contradiction about your{" "}
+							<span className="font-bold underline">{conflict.field}</span>:
 						</p>
 						<div className="grid grid-cols-2 gap-3 mb-4">
 							<div className="rounded-lg bg-white p-3 shadow-sm border border-rose-100">
-								<p className="text-xs font-semibold text-rose-700/70 uppercase tracking-wider mb-1">Previous Preference</p>
+								<p className="text-xs font-semibold text-rose-700/70 uppercase tracking-wider mb-1">
+									Previous Preference
+								</p>
 								<p className="text-sm font-medium text-[var(--sea-ink)]">
-									{typeof conflict.previousValue === 'object' ? JSON.stringify(conflict.previousValue) : String(conflict.previousValue)}
+									{typeof conflict.previousValue === "object"
+										? JSON.stringify(conflict.previousValue)
+										: String(conflict.previousValue)}
 								</p>
 							</div>
 							<div className="rounded-lg bg-white p-3 shadow-sm border border-rose-100">
-								<p className="text-xs font-semibold text-rose-700/70 uppercase tracking-wider mb-1">New Information</p>
+								<p className="text-xs font-semibold text-rose-700/70 uppercase tracking-wider mb-1">
+									New Information
+								</p>
 								<p className="text-sm font-medium text-[var(--sea-ink)]">
-									{typeof conflict.newValue === 'object' ? JSON.stringify(conflict.newValue) : String(conflict.newValue)}
+									{typeof conflict.newValue === "object"
+										? JSON.stringify(conflict.newValue)
+										: String(conflict.newValue)}
 								</p>
 							</div>
 						</div>
 						<div className="flex flex-wrap gap-2">
 							<button
+								type="button"
 								onClick={() => handleResolve(conflict.id, "keep_existing")}
 								className="flex-1 rounded-lg bg-white px-3 py-2 text-sm font-medium text-rose-700 shadow-sm border border-rose-200 transition hover:bg-rose-50"
 							>
 								Keep Previous
 							</button>
 							<button
+								type="button"
 								onClick={() => handleResolve(conflict.id, "accept_new")}
 								className="flex-1 rounded-lg bg-rose-600 px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-rose-700"
 							>
 								Accept New
 							</button>
-							{typeof conflict.previousValue === 'object' && Array.isArray(conflict.previousValue) && (
-								<button
-									onClick={() => handleResolve(conflict.id, "merge_both")}
-									className="flex-1 rounded-lg bg-[var(--lagoon-deep)] px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--lagoon-dark)]"
-								>
-									Merge Both
-								</button>
-							)}
+							{typeof conflict.previousValue === "object" &&
+								Array.isArray(conflict.previousValue) && (
+									<button
+										type="button"
+										onClick={() => handleResolve(conflict.id, "merge_both")}
+										className="flex-1 rounded-lg bg-[var(--lagoon-deep)] px-3 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[var(--lagoon-dark)]"
+									>
+										Merge Both
+									</button>
+								)}
 						</div>
 					</div>
 				))}
