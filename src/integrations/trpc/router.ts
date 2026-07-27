@@ -1,14 +1,13 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "#/db";
-import {
-	conflicts,
-	conversations,
-	travelProfile,
-} from "#/db/schema";
+import { conflicts, conversations, travelProfile } from "#/db/schema";
 import { createTRPCRouter, publicProcedure } from "./init";
 import { createFallbackProfile, withDatabaseFallback } from "./profile-helpers";
-import { getDestinationsList, getDestinationInfo as getDestInfo } from "#/lib/services/destinationService";
+import {
+	getDestinationsList,
+	getDestinationInfo as getDestInfo,
+} from "#/lib/services/destinationService";
 
 export const trpcRouter = createTRPCRouter({
 	// Destinations
@@ -134,13 +133,16 @@ export const trpcRouter = createTRPCRouter({
 
 				if (input.action === "accept_new" || input.action === "merge_both") {
 					// We need to update the profile with the new value
-					const existingProfile = await db.select().from(travelProfile).limit(1);
+					const existingProfile = await db
+						.select()
+						.from(travelProfile)
+						.limit(1);
 					if (existingProfile[0]) {
-						const currentPreferences = (existingProfile[0]
-							.preferences as Record<string, unknown>) ?? {};
-						
+						const currentPreferences =
+							(existingProfile[0].preferences as Record<string, unknown>) ?? {};
+
 						let finalValue = conflictRecord[0].newValue;
-						
+
 						if (input.action === "merge_both") {
 							const prev = conflictRecord[0].previousValue;
 							const curr = conflictRecord[0].newValue;

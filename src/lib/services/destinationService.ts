@@ -65,7 +65,9 @@ const DESTINATIONS_DB: Record<string, DestinationInfo> = {
 	},
 };
 
-export async function getDestinationInfo(name: string): Promise<DestinationInfo | null> {
+export async function getDestinationInfo(
+	name: string,
+): Promise<DestinationInfo | null> {
 	if (!name) return null;
 	const key = name.toLowerCase().trim();
 	return DESTINATIONS_DB[key] ?? null;

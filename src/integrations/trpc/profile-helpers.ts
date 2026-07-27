@@ -3,7 +3,7 @@ export function createFallbackProfile() {
 		id: 0,
 		preferences: {},
 		updatedAt: null,
-	}
+	};
 }
 
 export async function withDatabaseFallback<T>(
@@ -11,13 +11,13 @@ export async function withDatabaseFallback<T>(
 	operation: () => Promise<T>,
 ): Promise<T> {
 	if (!process.env.DATABASE_URL) {
-		return fallback
+		return fallback;
 	}
 
 	try {
-		return await operation()
+		return await operation();
 	} catch (error) {
-		console.error("[trpc] Database unavailable, using fallback data", error)
-		return fallback
+		console.error("[trpc] Database unavailable, using fallback data", error);
+		return fallback;
 	}
 }
