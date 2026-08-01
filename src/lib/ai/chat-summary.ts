@@ -4,6 +4,7 @@ export type ChatSummary = {
 	conflicts: string[];
 	destination: string[];
 	hasStructuredInfo: boolean;
+	conversationalText: string;
 };
 
 export function parseChatSummary(text: string): ChatSummary {
@@ -14,6 +15,7 @@ export function parseChatSummary(text: string): ChatSummary {
 			conflicts: [],
 			destination: [],
 			hasStructuredInfo: false,
+			conversationalText: "",
 		};
 	}
 
@@ -26,10 +28,17 @@ export function parseChatSummary(text: string): ChatSummary {
 
 	const lines = normalized.split(/\r?\n/);
 	let currentSection: keyof typeof sections | null = null;
+	const conversationalLines: string[] = [];
 
 	for (const rawLine of lines) {
 		const line = rawLine.trim();
-		if (!line) continue;
+		if (!line) {
+			if (!currentSection || currentSection === "toolFeedback") {
+				// empty lines might separate paragraphs in conversational text or end sections
+				currentSection = null;
+			}
+			continue;
+		}
 
 		if (/^Tool feedback:/i.test(line)) {
 			currentSection = "toolFeedback";
@@ -55,12 +64,23 @@ export function parseChatSummary(text: string): ChatSummary {
 		if (/^[-•]/.test(line)) {
 			if (currentSection) {
 				sections[currentSection].push(line.replace(/^[-•]\s*/, ""));
+			} else {
+				conversationalLines.push(rawLine);
 			}
 			continue;
 		}
 
-		if (currentSection && currentSection === "toolFeedback") {
-			sections.toolFeedback.push(line);
+		if (currentSection) {
+			if (currentSection === "toolFeedback") {
+				sections.toolFeedback.push(line);
+			} else {
+				// If it's not a bullet point and we are in a bullet-point section,
+				// it's likely conversational text starting.
+				currentSection = null;
+				conversationalLines.push(rawLine);
+			}
+		} else {
+			conversationalLines.push(rawLine);
 		}
 	}
 
@@ -74,5 +94,8 @@ export function parseChatSummary(text: string): ChatSummary {
 		conflicts: sections.conflicts,
 		destination: sections.destination,
 		hasStructuredInfo,
+		conversationalText: hasStructuredInfo
+			? conversationalLines.join("\n").trim()
+			: text,
 	};
 }
